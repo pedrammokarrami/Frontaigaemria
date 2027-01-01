@@ -97,13 +97,19 @@ export async function maybeShowPostSearchAd(
   if (lastShownAt && now - lastShownAt < AD_COOLDOWN_SECONDS * 1000) return null;
 
   const adsShown = store.getAdsShown();
-  const decision = await decide({
-    app_id: 'aigameria',
-    app_type: 'player',
-    placement: 'post_search_video',
-    context: { search_count: searchCount, query_length: query.length },
-    user_fatigue_score: Math.min(Math.round(AD_FATIGUE_PER_IMPRESSION * adsShown * 100) / 100, 0.75),
-  });
+  let decision: AdDecideResponse | null = null;
+  try {
+    // Error or timeout inside decide ⇒ silent close, never disturbs the search.
+    decision = await decide({
+      app_id: 'aigameria',
+      app_type: 'player',
+      placement: 'post_search_video',
+      context: { search_count: searchCount, query_length: query.length },
+      user_fatigue_score: Math.min(Math.round(AD_FATIGUE_PER_IMPRESSION * adsShown * 100) / 100, 0.75),
+    });
+  } catch {
+    return null;
+  }
 
   if (!decision || decision.show !== true || !decision.decision_id) return null;
 

@@ -55,7 +55,7 @@ test('threshold: no decide call until AD_SEARCH_TRIGGER_THRESHOLD searches', asy
 });
 
 test('at threshold: decide is called with the agreed contract', async () => {
-  const store = makeStore();
+  const store = makeStore({ count: AD_SEARCH_TRIGGER_THRESHOLD - 1 }); // this search crosses the threshold
   const inputs: Parameters<typeof import('./adsClient').postAdDecide>[0][] = [];
   const decision = await maybeShowPostSearchAd({
     store,
@@ -76,7 +76,7 @@ test('at threshold: decide is called with the agreed contract', async () => {
 });
 
 test('no-ad (show=false) is silent and still counts the search', async () => {
-  const store = makeStore();
+  const store = makeStore({ count: AD_SEARCH_TRIGGER_THRESHOLD - 1 });
   const decision = await maybeShowPostSearchAd({
     store,
     decide: async () => ({ decision_id: 'dec_2', show: false, reason: 'user_fatigue' }),
@@ -126,7 +126,7 @@ test('cooldownSeconds blocks back-to-back slots', async () => {
 });
 
 test('fatigue grows with each shown ad and stays below the API skip threshold', async () => {
-  const store = makeStore();
+  const store = makeStore({ count: AD_SEARCH_TRIGGER_THRESHOLD - 1 }); // armed from search #1
   const seen: number[] = [];
   let now = 0;
   for (let i = 0; i < 5; i++) {
