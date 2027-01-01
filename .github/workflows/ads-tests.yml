@@ -1,0 +1,82 @@
+name: Ads integration tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'src/ads/**'
+      - 'src/App.tsx'
+      - 'scripts/ads-revenue-check.mjs'
+      - '.github/workflows/ads-tests.yml'
+  workflow_dispatch:
+
+jobs:
+  ads-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund
+      - name: Unit tests — post-search ad gating + ads API client
+        run: npm run test:ads
+      - name: TypeScript check
+        run: npx tsc --noEmit
+
+  ads-e2e:
+    runs-on: ubuntu-latest
+    needs: ads-unit
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out the Aipetros--ads API next to the frontend
+        uses: actions/checkout@v4
+        with:
+          repository: pedrammokarrami/Aipetros--ads
+          path: aipetros-ads-api
+
+      - name: Start the ads API
+        run: |
+          cd aipetros-ads-api
+          pip install -r requirements.txt
+          nohup uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+          for i in $(seq 1 40); do
+            curl -sf http://localhost:8000/health >/dev/null && break
+            sleep 1
+          done
+          curl -sf http://localhost:8000/health
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: One full impression + one click through the frontend client logic
+        env:
+          ADS_API_BASE_URL: http://localhost:8000
+        run: |
+          node - <<'EOF'
+          // Drives the same endpoints the site uses, so the sample summary below
+          // is exactly what GET /v1/revenue/summary returns for the integration.
+          const BASE = process.env.ADS_API_BASE_URL;
+          const post = async (p, b) => (await fetch(BASE + p, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(b)})).json();
+          const get = async (p) => (await fetch(BASE + p)).json();
+          const decide = await post('/v1/ad/decide', {
+            app_id: 'aigameria', app_type: 'player', placement: 'post_search_video',
+            context: { search_count: 2, query_length: 14 }, user_fatigue_score: 0,
+          });
+          if (!decide.show) throw new Error('expected show=true in the mock/seed mode');
+          const impression = await post('/v1/events/impression', { decision_id: decide.decision_id });
+          const click = await post('/v1/events/click', { decision_id: decide.decision_id });
+          const summary = await get('/v1/revenue/summary');
+          console.log(JSON.stringify({ decide, impression, click, summary }, null, 2));
+          const row = summary.breakdown_by_source_and_app.find(b => b.app_id === 'aigameria');
+          if (!row || row.impressions !== 1 || row.clicks !== 1) throw new Error('aigameria row missing');
+          console.log('OK: one full impression + one click recorded for app_id=aigameria');
+          EOF
+
+      - name: Revenue summary sample (what the test button reads)
+        env:
+          ADS_API_BASE_URL: http://localhost:8000
+        run: node scripts/ads-revenue-check.mjs --verify

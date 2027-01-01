@@ -14,6 +14,7 @@
     "test:e2e": "node scripts/e2e-test.mjs",
     "test:users": "node scripts/ten-user-test.mjs",
     "lang-strict": "tsx --test src/utils/i18nStrict.test.ts src/utils/hubQuickMenu.test.ts",
+    "test:ads": "tsx --test src/ads/postSearchAd.test.ts src/ads/adsClient.test.ts",
     "smoke": "node scripts/build-smoke.mjs",
     "build:check": "npm run build && npm run smoke"
   },

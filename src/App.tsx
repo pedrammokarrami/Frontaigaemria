@@ -34,6 +34,8 @@ import {
 import { REALM_CONFIGS } from './data/realmsData';
 import { IS_GAME_ONLY_HOST } from './utils/hostBrand';
 import { initFcmPush } from './services/fcmClient';
+import PostSearchAdSlot from './ads/PostSearchAdSlot';
+import { usePostSearchAd } from './ads/usePostSearchAd';
 import { AppBootGate, useAppBoot, useSectionWarmup } from './components/spatial/AppBootGate';
 import { useAuthGate } from './components/spatial/AuthGate';
 import { AppErrorBoundary } from './components/spatial/AppErrorBoundary';
@@ -199,6 +201,14 @@ export function App() {
   const [lobbyCategoryId, setLobbyCategoryId] = useState<string>('all');
   const [lobbySearchQuery, setLobbySearchQuery] = useState<string>('');
   const [isListeningSearchVoice, setIsListeningSearchVoice] = useState<boolean>(false);
+
+  // Aipetros-ads post-search video slot: armed after AD_SEARCH_TRIGGER_THRESHOLD
+  // committed searches in the session, with AD_COOLDOWN_SECONDS between slots.
+  const {
+    adSlot: postSearchAdSlot,
+    notifySearch: notifyPostSearchAd,
+    closeAd: closePostSearchAd,
+  } = usePostSearchAd();
 
   const [motionPayloadMap, setMotionPayloadMap] = useState<Record<string, MotionCoachPayload>>({});
   const [proClipsMap, setProClipsMap] = useState<Record<string, ProClipAnalyzerResponse>>({});
@@ -556,6 +566,7 @@ export function App() {
   const launchTopicSearch = useCallback(
     (queryOrTopicId: string, tapX?: number, tapY?: number) => {
       setIsGtaSocialOpen(false);
+      void notifyPostSearchAd(queryOrTopicId); // committed search → post-search ad gate
       const directCatalogMatch = findCatalogGameById(queryOrTopicId);
       const targetRealm = directCatalogMatch?.realm ?? activeRealm;
       const targetGameId =
@@ -605,7 +616,7 @@ export function App() {
         })
         .catch(() => undefined);
     },
-    [activeRealm, selectedGame, triggerCoachSpeech]
+    [activeRealm, selectedGame, triggerCoachSpeech, notifyPostSearchAd]
   );
 
   const handleLobbyGameSwitch = useCallback(
@@ -639,6 +650,7 @@ export function App() {
     (skill: LobbySkillCardItem, questionOverride?: string) => {
       const askedQuestion = questionOverride?.trim() || skill.problemQuery;
       setIsGtaSocialOpen(false);
+      void notifyPostSearchAd(askedQuestion); // committed search → post-search ad gate
       const tab = getLobbyGameTab(skill.gameId);
       const catalogHit = findCatalogGameById(tab.catalogGameId);
       setActiveRealm(tab.realm);
@@ -676,7 +688,7 @@ export function App() {
         })
         .catch(() => undefined);
     },
-    [triggerCoachSpeech]
+    [triggerCoachSpeech, notifyPostSearchAd]
   );
 
   /** Ask a free question from the lobby: best local skill wins, else the coach session gets the raw question. */
@@ -685,6 +697,7 @@ export function App() {
   const handleCoachRoomQuestion = useCallback(
     (q: string) => {
       setClipProblemQuery(q);
+      void notifyPostSearchAd(q); // committed question → post-search ad gate
       fetchProClipsAgent(selectedGame, q, false);
       const seq = nextCoachSearchSeq();
       fetch(
@@ -698,7 +711,7 @@ export function App() {
         })
         .catch(() => undefined);
     },
-    [selectedGame]
+    [selectedGame, notifyPostSearchAd]
   );
 
   const handleAskLobbyQuestion = useCallback(
@@ -1157,6 +1170,8 @@ export function App() {
           </motion.div>
         )}
       </AnimatePresence>
+      {/* Aipetros-ads: post-search rewarded-video slot (silent on error/timeout/no-ad) */}
+      <PostSearchAdSlot state={postSearchAdSlot} onClose={closePostSearchAd} />
     </div>
     </AppErrorBoundary>
     </MotionConfig>
