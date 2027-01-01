@@ -2,6 +2,6 @@
   "extends": "../../tsconfig.json",
   "include": ["*.ts", "*.tsx"],
   "compilerOptions": {
-    "types": ["vite/client"]
+    "types": ["vite/client", "node"]
   }
 }
