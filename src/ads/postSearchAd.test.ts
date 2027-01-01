@@ -98,7 +98,7 @@ test('decide error/timeout (throw or null) closes the slot silently', async () =
 });
 
 test('cooldownSeconds blocks back-to-back slots', async () => {
-  const store = makeStore();
+  const store = makeStore({ count: AD_SEARCH_TRIGGER_THRESHOLD - 1 }); // next search crosses the threshold
   const now = 10_000;
   const first = await maybeShowPostSearchAd({ store, decide: async () => SHOW, query: 'q', now });
   assert.ok(first, 'first armed search shows the ad');

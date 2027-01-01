@@ -102,7 +102,7 @@ export async function maybeShowPostSearchAd(
     app_type: 'player',
     placement: 'post_search_video',
     context: { search_count: searchCount, query_length: query.length },
-    user_fatigue_score: Math.min(AD_FATIGUE_PER_IMPRESSION * adsShown, 0.75),
+    user_fatigue_score: Math.min(Math.round(AD_FATIGUE_PER_IMPRESSION * adsShown * 100) / 100, 0.75),
   });
 
   if (!decision || decision.show !== true || !decision.decision_id) return null;
